@@ -197,5 +197,135 @@ LaunchedEffect(todoItemList.size, todoItemList.map { it.isImportant }) {
 
 Теперь список сохраняется
 
+## Проффесиональное решение
 
+Оптимальное решение через ViewModel
+Чтобы код был чистым и профессиональным, лучше всего вынести логику во ViewModel. 
+
+Она автоматически выживает при повороте экрана, поэтому нам не понадобится rememberSaveable, а код экрана станет максимально простым.
+
+1. Создаем ViewModel
+   Это «мозг» вашего экрана. Он отвечает за загрузку, сохранение и изменение данных.
+
+```Kotlin
+
+class TodoViewModel(application: Application) : AndroidViewModel(application) {
+    // Получаем контекст приложения напрямую из AndroidViewModel
+    // И создаём TodoStorage
+    private val storage = TodoStorage(application.applicationContext)
+
+    // Используем обычный mutableStateListOf. ViewModel живет, пока жив экран.
+    val todoItemList = mutableStateListOf<TodoItem>()
+
+    init {
+        // Загружаем данные один раз при создании
+        todoItemList.addAll(storage.loadTasks())
+    }
+
+    fun addTask(name: String) {
+        todoItemList.add(TodoItem(name))
+        save()
+    }
+
+    fun removeTask(item: TodoItem) {
+        todoItemList.remove(item)
+        save()
+    }
+
+    fun toggleImportant(item: TodoItem) {
+        // Мы меняем важность задачи списка задач
+        // Мы не можем изменить это поле, поэтому мы создадим новый объект задачи 
+        // с изменённым полем, а потом поместим этот объект на то же самое место
+        // в списке задач!
+        val index = todoItemList.indexOf(item)
+        if (index != -1) {
+            todoItemList[index] = item.copy(isImportant = !item.isImportant)
+            save()
+        }
+    }
+    
+    private fun save() {
+        storage.saveTasks(todoItemList)
+    }
+}
+```
+
+2. Обновленный MainActivity
+
+```kotlin
+import androidx.activity.viewModels
+
+
+class MainActivity : ComponentActivity() {
+
+    // Для AndroidViewModel делегат by viewModels() автоматически найдет 
+    // нужную фабрику (AndroidViewModelFactory), если нет других параметров в конструкторе.
+    private val todoViewModel: TodoViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            MaterialTheme {
+                MainScreen(todoViewModel)
+            }
+        }
+    }
+}
+```
+
+4. Обновленный UI (MainScreen)
+   Теперь экран просто отображает то, что говорит ему ViewModel.
+
+```Kotlin
+@Composable
+fun MainScreen(viewModel: TodoViewModel = viewModel()) {
+var inputText by rememberSaveable { mutableStateOf("") }
+
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            TextField(
+                value = inputText,
+                onValueChange = { inputText = it },
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = {
+                if (inputText.isNotBlank()) {
+                    viewModel.addTask(inputText)
+                    inputText = ""
+                }
+            }) {
+                Icon(painterResource(android.R.drawable.ic_input_add), "Add")
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(viewModel.todoItemList, key = { it.id }) { item ->
+                Item(
+                    todoItem = item,
+                    onDelete = { viewModel.removeTask(item) },
+                    onChangeImportant = { viewModel.toggleImportant(item) }
+                )
+            }
+        }
+    }
+}
+```
+
+
+Что мы улучшили:
+Ушли от LaunchedEffect с map: В вашем варианте todoItemList.map { it.isImportant } создавал новый список при каждой перерисовке экрана (recomposition), чтобы просто проверить изменения. Это сильно бьет по производительности на больших списках.
+
+Стабильность: Мы убрали rememberSaveable для списка, предотвратив вылет приложения.
+
+Чистота кода: Теперь UI не знает о существовании SharedPreferences, он просто вызывает функции addTask или removeTask.
+
+Важный совет: SharedPreferences — это синхронный инструмент, он работает на главном потоке. Для списка из 10-20 задач это незаметно, но если задач будет 100+, приложение начнет "подтормаживать" при сохранении.    
+
+
+# ЗАДАНИЕ
+
+ Добавьте кнопку - иконку "важность"  
 
