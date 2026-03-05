@@ -25,7 +25,7 @@ fun Item(
     onDelete: () -> Unit,
     onChangeImportant: () -> Unit
 ) {
-   
+
     // берём картинку из ресурсов операционной системы Android
     val poctureRId = android.R.drawable.btn_star_big_on
 
@@ -34,9 +34,15 @@ fun Item(
             Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart
         ) {
             IconButton(onDelete) {
-                Image(painterResource(poctureRId), "")
+                Icon(
+                    painterResource(poctureRId), contentDescription = "Delete",
+                    tint = Color.Red
+                )
             }
-            Text(text = todoItem.todoName, modifier = Modifier.offset(x = 64.dp))
+            Text(
+                text = todoItem.todoName, modifier = Modifier.offset(x = 64.dp),
+                style = MaterialTheme.typography.bodyLarge
+            )
         }
     }
 }
@@ -46,6 +52,13 @@ fun Item(
 @Composable
 fun MainScreen(modifier: Modifier = Modifier) {
     var inputText by rememberSaveable() { mutableStateOf("") }
+    
+    // todo Используем remember, почему? 
+    //  rememberSaveable умеет сохранять только те данные, которые можно положить в Bundle (примитивы, Parcelable, Serializable).
+    //  mutableStateListOf сам по себе не является Parcelable! 
+    //  Если вы запустите этот код и повернете экран, 
+    //  приложение упадет с ошибкой Runtimestack exception, так как Compose не знает, как сериализовать этот список!
+    
     val todoItemList = remember { mutableStateListOf<TodoItem>() }
 
     // берём картинку из ресурсов операционной системы Android
@@ -115,7 +128,74 @@ MyClass obj = gson.fromJson(json, MyClass.class);
 
 ## Добавим файл TodoStorage
 
+```kotlin
+import android.content.Context
+// todo Требуется добавить в
+//  dependencies build.gradle:
+//  implementation ("com.google.code.gson:gson:2.13.2")
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import java.util.UUID
 
+private const val TASKS_LIST = "tasks_list"
+private const val STORAGE_KEY = "todo_prefs"
+
+class TodoStorage(context: Context) {
+    // Получили хранилище по ключу STORAGE_KEY.
+    private val prefs = context.getSharedPreferences(STORAGE_KEY, Context.MODE_PRIVATE)
+    // Объект, который будет выполнять преобразование.
+    private val gson = Gson()
+
+    // Так будем сохранять
+    fun saveTasks(tasks: List<TodoItem>) {
+        val json = gson.toJson(tasks)
+        prefs.edit().putString(TASKS_LIST, json).apply()
+    }
+
+    // Так будем читать
+    fun loadTasks(): List<TodoItem> {
+        val json = prefs.getString(TASKS_LIST, null) ?: return emptyList()
+        val type = object : TypeToken<List<TodoItem>>() {}.type
+        return gson.fromJson(json, type)
+    }
+}
+```
+
+## Заменим строку val todoItemList = remember() { mutableStateListOf<TodoItem>() }
+
+```kotlin
+// todo Заменить строку в MainScreen
+//    val todoItemList = remember() { mutableStateListOf<TodoItem>() }
+//  на следующие строки
+
+// Получаем контексто
+val context = LocalContext.current
+// Создаём объект для работы с SharedPreferences
+val storage = remember { TodoStorage(context) }
+// Загружаем начальный список из SharedPreferences
+val todoItemList = rememberSaveable {
+    mutableStateListOf<TodoItem>().apply {
+        addAll(
+            // Вот тут мы его и читаем
+            storage.loadTasks()
+        ) 
+    }
+}
+
+// Сохраняем при каждом изменении списка
+// Это запуск действия при изменении ключей
+// Ключи:
+// - размер списка todoItemList.size 
+// - и список элементов, установленных, как важные
+// todoItemList.map { it.isImportant }
+// Если мы изменили важность элемента, этот список измениться, и тогда вызовется
+// storage.saveTasks(todoItemList)
+LaunchedEffect(todoItemList.size, todoItemList.map { it.isImportant }) {
+    storage.saveTasks(todoItemList)
+}
+```
+
+Теперь список сохраняется
 
 
 

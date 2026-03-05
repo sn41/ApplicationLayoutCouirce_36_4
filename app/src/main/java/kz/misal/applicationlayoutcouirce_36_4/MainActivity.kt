@@ -1,6 +1,5 @@
 package kz.misal.applicationlayoutcouirce_36_4
 
-import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -28,17 +27,3 @@ class MainActivity : ComponentActivity() {
 }
 
 
-class PreferencesManager(context: Context) {
-    private val sharedPreferences = context.getSharedPreferences("user_prefs", Context.MODE_PRIVATE)
-    private val gson = Gson()
-
-    fun saveData(data: UserData){
-        val json = gson.toJson(data)
-        sharedPreferences.edit().putString(str_KEY, json)
-    }
-
-    fun loadData(): UserData{
-        val json = sharedPreferences.getString(str_KEY, null)
-        return if (json != null) gson.fromJson(json, UserData::class.java) else UserData()
-    }
-}

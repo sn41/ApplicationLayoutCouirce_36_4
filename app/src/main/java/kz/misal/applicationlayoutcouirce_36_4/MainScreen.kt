@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +27,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -56,9 +61,15 @@ fun Item(
             Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart
         ) {
             IconButton(onDelete) {
-                Image(painterResource(poctureRId), "")
+                Icon(
+                    painterResource(poctureRId), contentDescription = "Delete",
+                    tint = Color.Red
+                )
             }
-            Text(text = todoItem.todoName, modifier = Modifier.offset(x = 64.dp))
+            Text(
+                text = todoItem.todoName, modifier = Modifier.offset(x = 64.dp),
+                style = MaterialTheme.typography.bodyLarge
+            )
         }
     }
 }
@@ -67,7 +78,20 @@ fun Item(
 @Composable
 fun MainScreen(modifier: Modifier = Modifier) {
     var inputText by rememberSaveable() { mutableStateOf("") }
-    val todoItemList = rememberSaveable() { mutableStateListOf<TodoItem>() }
+
+//    val todoItemList = remember() { mutableStateListOf<TodoItem>() }
+
+    val context = LocalContext.current
+    val storage = remember { TodoStorage(context) }
+    // Загружаем начальный список из SharedPreferences
+    val todoItemList = rememberSaveable {
+        mutableStateListOf<TodoItem>().apply { addAll(storage.loadTasks()) }
+    }
+
+    // Сохраняем при каждом изменении списка
+    LaunchedEffect(todoItemList.size, todoItemList.map { it.isImportant }) {
+        storage.saveTasks(todoItemList)
+    }
 
     // берём картинку из ресурсов операционной системы Android
     val poctureRId = android.R.drawable.ic_input_add
@@ -93,7 +117,6 @@ fun MainScreen(modifier: Modifier = Modifier) {
         }
     }
 }
-
 
 
 @Preview(showBackground = true)
