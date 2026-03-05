@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import kz.misal.applicationlayoutcouirce_36_4.ui.theme.ApplicationLayoutCouirce_36_4Theme
 
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
